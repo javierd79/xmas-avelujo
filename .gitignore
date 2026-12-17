@@ -1,0 +1,30 @@
+# v0 sandbox internal files
+__v0_runtime_loader.js
+__v0_devtools.tsx
+__v0_jsx-dev-runtime.ts
+.snowflake/
+.v0-trash/
+.vercel/
+
+# Environment variables
+.env
+.env*.local
+
+# Local copies of the guest data
+data/*.bak.json
+data/*.tmp.json
+
+# Common ignores
+node_modules
+.next/
+tsconfig.tsbuildinfo
+.DS_Store
+
+# Datos locales de la versión con JSON: nunca al repo (correos, hashes)
+data/invitados.json
+data/usuarios.json
+
+# Herramientas locales
+.gemini/
+.impeccable/review/
+.impeccable/config.local.json
