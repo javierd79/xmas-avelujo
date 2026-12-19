@@ -2,13 +2,16 @@
 
 Producto derivado de `nuptial-invitation`, con Supabase como almacén de datos.
 
-Invitación digital con sobre en video, personalizada por invitado. Cada invitado
-recibe un enlace con su propio identificador y la página saluda a esa persona por
-su nombre.
+Tarjeta de Navidad 2026 de Luis José Avendaño (Avelujo), personalizada por
+destinatario. Cada persona recibe un enlace con su propio identificador; al romper
+el sello, la carta la saluda por su nombre.
 
 ```
-https://nuptial-steel.vercel.app/?guest=<uuid-del-invitado>
+https://<tu-dominio>/?guest=<uuid-del-destinatario>
 ```
+
+Sin `guest` (o con uno que no existe) se muestra la carta con el saludo general.
+Vista previa sin datos: `/preview?nombre=María&genero=f`.
 
 Los invitados y las cuentas del panel viven en Supabase (Postgres). Sin
 Supabase configurado, la app sigue funcionando con los archivos `data/*.json`.

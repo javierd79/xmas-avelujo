@@ -1,13 +1,13 @@
 {
-  "name": "Protocolo · Javier & Maria",
-  "short_name": "Protocolo",
+  "name": "Panel · Avelujo Navidad 2026",
+  "short_name": "Panel Navidad",
   "id": "/admin",
   "start_url": "/admin",
   "scope": "/",
   "display": "standalone",
   "background_color": "#f7f4ef",
   "theme_color": "#2b2723",
-  "description": "Panel administrativo y de protocolo para la boda de Javier & Maria",
+  "description": "Panel para gestionar los destinatarios de la tarjeta de Navidad 2026 de Avelujo",
   "icons": [
     {
       "src": "/web-app-manifest-192x192.png",
