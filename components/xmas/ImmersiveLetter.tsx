@@ -5,6 +5,7 @@ import { motion, useScroll, useTransform, type Transition, type Variants } from 
 import { LETTER, MUSIC } from '@/lib/xmas/letter'
 import Ambient from './Ambient'
 import { EmbossedSprig, FoilOrnament } from './Ornaments'
+import ReplySection, { type ReplyMode } from './ReplySection'
 
 const EASE_OUT: Transition['ease'] = [0.16, 1, 0.3, 1]
 const EASE_PEN: Transition['ease'] = [0.45, 0.05, 0.2, 1]
@@ -16,6 +17,7 @@ const SECTIONS = [
   { id: 'mensaje', label: 'Mensaje' },
   { id: 'deseo', label: 'Deseo' },
   { id: 'firma', label: 'Firma' },
+  { id: 'respuesta', label: 'Tu respuesta' },
 ] as const
 
 /** Cada pantalla revela sus piezas en cascada cuando entra en vista. */
@@ -46,10 +48,24 @@ interface ImmersiveLetterProps {
   animated: boolean
   leaving: boolean
   onClose: () => void
+  guestId: string | null
+  initialReply: string | null
+  replyMode: ReplyMode
 }
 
-export default function ImmersiveLetter({ salutation, recipient, animated, leaving, onClose }: ImmersiveLetterProps) {
+export default function ImmersiveLetter({
+  salutation,
+  recipient,
+  animated,
+  leaving,
+  onClose,
+  guestId,
+  initialReply,
+  replyMode,
+}: ImmersiveLetterProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
+  // Mientras escribe, el scroll por imanes se suspende (el teclado del móvil cambia el alto).
+  const [typing, setTyping] = useState(false)
   const [active, setActive] = useState<string>('portada')
 
   useEffect(() => {
@@ -104,7 +120,7 @@ export default function ImmersiveLetter({ salutation, recipient, animated, leavi
         ))}
       </nav>
 
-      <div ref={scrollRef} className="xmas-scroll relative z-[2] snap-y snap-mandatory">
+      <div ref={scrollRef} className={`xmas-scroll relative z-[2] snap-y ${typing ? 'snap-none' : 'snap-mandatory'}`}>
         {/* 1 · Portada */}
         <Screen id="portada">
           <motion.div variants={cascade} {...reveal} className="flex flex-col items-center">
@@ -223,12 +239,39 @@ export default function ImmersiveLetter({ salutation, recipient, animated, leavi
         {/* 6 · Firma */}
         <Screen id="firma">
           <Signature reveal={reveal} animated={animated} />
+        </Screen>
+
+        {/* 7 · Respuesta: lo que el destinatario quiere decirle a Luis José */}
+        <Screen id="respuesta">
+          <motion.div variants={cascade} {...reveal} className="flex w-full flex-col items-center">
+            <motion.p variants={ink} className="xmas-foil text-[0.78rem] font-medium uppercase tracking-[0.46em]">
+              Tu respuesta
+            </motion.p>
+            <motion.h2
+              variants={ink}
+              className="xmas-press mt-6 font-[family-name:var(--font-cormorant)] text-[clamp(2.1rem,6.4vw,3.6rem)] font-light italic leading-[1.08]"
+            >
+              Comparte lo que sientes
+            </motion.h2>
+            <motion.p variants={ink} className="mt-4 max-w-[30rem] text-[clamp(1.05rem,2.6vw,1.25rem)] italic text-[var(--xmas-world-soft)]">
+              Escríbele unas líneas a Luis José; él las leerá esta Navidad.
+            </motion.p>
+            <motion.div variants={ink} className="mt-10 flex w-full justify-center">
+              <ReplySection
+                guestId={guestId}
+                initialMessage={initialReply}
+                mode={replyMode}
+                animated={animated}
+                onTypingChange={setTyping}
+              />
+            </motion.div>
+          </motion.div>
           <motion.div
-            className="mt-16 flex flex-col items-center gap-5"
+            className="mt-20 flex flex-col items-center gap-5"
             initial={animated ? { opacity: 0 } : false}
             whileInView={{ opacity: 1 }}
-            viewport={{ root: scrollRef, amount: 0.9, once: true }}
-            transition={{ duration: 0.9, delay: animated ? 2.6 : 0 }}
+            viewport={{ root: scrollRef, amount: 0.6, once: true }}
+            transition={{ duration: 0.9, delay: animated ? 0.6 : 0 }}
           >
             <button
               type="button"

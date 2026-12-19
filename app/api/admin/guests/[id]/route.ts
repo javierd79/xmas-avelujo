@@ -55,11 +55,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   }
 
   if (body.email !== undefined) {
-    const email = typeof body.email === 'string' ? body.email.trim() : ''
-    if (email === '') {
-      return NextResponse.json({ error: 'El correo no puede quedar vacío.' }, { status: 400 })
-    }
-    patch.email = email
+    // El correo es opcional: vacío lo quita.
+    patch.email = typeof body.email === 'string' ? body.email.trim() : ''
   }
 
   if (body.gender !== undefined) {

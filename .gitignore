@@ -28,3 +28,4 @@ data/usuarios.json
 .gemini/
 .impeccable/review/
 .impeccable/config.local.json
+data/respuestas.json

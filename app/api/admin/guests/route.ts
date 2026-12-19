@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { requireAdminApi } from '../guard'
 import { createGuest, DuplicateEmailError, getGuests } from '@/lib/data/guests'
+import { getReplies } from '@/lib/data/replies'
 import { GENDERS, type CreateGuestInput, type Gender } from '@/lib/data/types'
 
 export const dynamic = 'force-dynamic'
@@ -9,7 +10,15 @@ export async function GET() {
   const auth = await requireAdminApi()
   if (auth.response !== null) return auth.response
 
-  return NextResponse.json({ guests: await getGuests() })
+  // Si falta la migración 0002, la lista de destinatarios sigue funcionando.
+  const [guests, replies] = await Promise.all([
+    getGuests(),
+    getReplies().catch((error) => {
+      console.error(error)
+      return []
+    }),
+  ])
+  return NextResponse.json({ guests, replies })
 }
 
 interface CreateBody {
@@ -43,10 +52,6 @@ export async function POST(request: Request) {
 
   if (fullName === '') {
     return NextResponse.json({ error: 'El nombre es obligatorio.' }, { status: 400 })
-  }
-
-  if (email === '') {
-    return NextResponse.json({ error: 'El correo es obligatorio.' }, { status: 400 })
   }
 
   const isCourtesy = body.is_courtesy === true

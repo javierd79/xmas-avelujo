@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import ChristmasCard from '@/components/xmas/ChristmasCard'
 import { getPublicGuest, isGuestId } from '@/lib/data/guests'
+import { getReplyForGuest } from '@/lib/data/replies'
 import { CARD_DESCRIPTION, CARD_TITLE, OG_IMAGE, SITE_NAME, SITE_URL } from '@/lib/site'
 import { getEnvelopeFilm } from '@/lib/xmas/film'
 import { xmasFontVariables } from '@/lib/xmas/fonts'
@@ -52,11 +53,18 @@ export default async function Page({ searchParams }: PageProps) {
   const { guest } = await searchParams
   const guestId = getGuestId(guest)
   const guestData = guestId ? await getPublicGuest(guestId) : null
+  const reply = guestData ? await getReplyForGuest(guestData.id).catch(() => null) : null
 
   // Sin invitado válido se muestra la carta con el saludo general del PDF.
   return (
     <div className={xmasFontVariables}>
-      <ChristmasCard name={guestData?.full_name ?? null} gender={guestData?.gender ?? null} film={getEnvelopeFilm()} />
+      <ChristmasCard
+        name={guestData?.full_name ?? null}
+        gender={guestData?.gender ?? null}
+        film={getEnvelopeFilm()}
+        guestId={guestData?.id ?? null}
+        initialReply={reply?.message ?? null}
+      />
     </div>
   )
 }

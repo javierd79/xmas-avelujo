@@ -70,6 +70,9 @@ function normalizeGuest(raw: unknown): Guest | null {
     gift_description: asNullableString(record.gift_description),
     gift_amount_usd: asNullableNumber(record.gift_amount_usd),
     gift_amount_bs: asNullableNumber(record.gift_amount_bs),
+    opened_at: asNullableString(record.opened_at),
+    last_opened_at: asNullableString(record.last_opened_at),
+    open_count: Math.max(0, Math.trunc(asNumber(record.open_count))),
     created_at: createdAt,
     updated_at: asString(record.updated_at) || createdAt,
   }
@@ -157,18 +160,7 @@ export async function getGuestById(id: string): Promise<Guest | null> {
 }
 
 export function toPublicGuest(guest: Guest): PublicGuest {
-  return {
-    id: guest.id,
-    full_name: guest.full_name,
-    gender: guest.gender,
-    plus_ones: guest.plus_ones,
-    is_godparent: guest.is_godparent,
-    is_attending: guest.is_attending,
-    gift_type: guest.gift_type,
-    gift_description: guest.gift_description,
-    gift_amount_usd: guest.gift_amount_usd,
-    gift_amount_bs: guest.gift_amount_bs,
-  }
+  return { id: guest.id, full_name: guest.full_name, gender: guest.gender }
 }
 
 /** Guest behind an invitation link, without the private fields. */
@@ -207,6 +199,9 @@ export async function createGuest(input: CreateGuestInput): Promise<Guest> {
     gift_description: null,
     gift_amount_usd: null,
     gift_amount_bs: null,
+    opened_at: null,
+    last_opened_at: null,
+    open_count: 0,
     created_at: timestamp,
     updated_at: timestamp,
   }
@@ -231,7 +226,17 @@ export async function updateGuest(id: string, patch: AdminGuestPatch): Promise<G
     // applyPatch depends on the current row (courtesy limits), so read first.
     const current = await sbGetGuest(id)
     if (current === null) return null
-    const { id: _id, created_at: _created, updated_at: _updated, ...values } = applyPatch(current, patch)
+    // La lectura de la carta la escribe mark_letter_opened, nunca el panel:
+    // así una edición no pisa una apertura que llegó mientras tanto.
+    const {
+      id: _id,
+      created_at: _created,
+      updated_at: _updated,
+      opened_at: _opened,
+      last_opened_at: _lastOpened,
+      open_count: _openCount,
+      ...values
+    } = applyPatch(current, patch)
     return sbUpdate(id, values)
   }
 
@@ -320,6 +325,29 @@ export async function updateGuestGift(id: string, patch: GuestGiftPatch): Promis
   })
 
   return updated
+}
+
+/** El destinatario rompió el sello de su carta. */
+export async function markGuestOpened(id: string): Promise<boolean> {
+  if (!isGuestId(id)) return false
+
+  if (usingSupabase()) {
+    const { error } = await getSupabase().rpc('mark_letter_opened', { guest: id })
+    if (error) throw supabaseFailure('marcar carta abierta', error)
+    return true
+  }
+
+  let found = false
+  await mutateJson<Guest[]>(GUESTS_FILE, [], (current) => {
+    const guest = current.find((item) => item.id === id)
+    if (!guest) return
+    const now = nowIso()
+    guest.opened_at = guest.opened_at ?? now
+    guest.last_opened_at = now
+    guest.open_count = (guest.open_count ?? 0) + 1
+    found = true
+  })
+  return found
 }
 
 export async function deleteGuest(id: string): Promise<boolean> {

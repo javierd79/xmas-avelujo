@@ -37,7 +37,7 @@ export default async function PreviewPage({ searchParams }: PreviewProps) {
 
   return (
     <div className={xmasFontVariables}>
-      <ChristmasCard name={name || null} gender={gender} film={film} />
+      <ChristmasCard name={name || null} gender={gender} film={film} replyMode="preview" />
     </div>
   )
 }

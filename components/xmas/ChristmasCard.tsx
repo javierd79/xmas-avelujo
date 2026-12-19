@@ -7,6 +7,7 @@ import { LETTER, MUSIC, salutationFor } from '@/lib/xmas/letter'
 import Ambient from './Ambient'
 import ImmersiveLetter from './ImmersiveLetter'
 import { MusicToggle, useMusic } from './useMusic'
+import type { ReplyMode } from './ReplySection'
 
 /** Apertura filmada (como la invitación de boda): foto fija + video del lacre rompiéndose. */
 export interface EnvelopeFilm {
@@ -17,6 +18,12 @@ export interface EnvelopeFilm {
 interface ChristmasCardProps {
   name: string | null
   gender: Gender | null
+  /** Destinatario real: se registra la lectura y se guarda su respuesta. */
+  guestId?: string | null
+  /** Lo que ya respondió antes, para que lo vea y lo pueda editar. */
+  initialReply?: string | null
+  /** En la vista previa la respuesta no se envía. */
+  replyMode?: ReplyMode
   /** Si existe, reemplaza el sobre dibujado por la apertura filmada. */
   film?: EnvelopeFilm | null
 }
@@ -53,7 +60,14 @@ const FLECKS = [
   { x: 50, y: 49, s: 2.5, dx: 4, up: 26, drop: 110, r: 60 },
 ]
 
-export default function ChristmasCard({ name, gender, film = null }: ChristmasCardProps) {
+export default function ChristmasCard({
+  name,
+  gender,
+  film = null,
+  guestId = null,
+  initialReply = null,
+  replyMode = 'live',
+}: ChristmasCardProps) {
   // El servidor no conoce la preferencia: el primer render es igual en ambos
   // lados y la preferencia se aplica justo después de hidratar.
   const prefersReduced = useReducedMotion()
@@ -73,6 +87,15 @@ export default function ChristmasCard({ name, gender, film = null }: ChristmasCa
   function open() {
     if (step !== 'sealed') return
     music.start()
+    // Luis José sabrá que esta persona abrió su carta.
+    if (guestId && replyMode === 'live') {
+      fetch('/api/letter/opened', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ guestId }),
+        keepalive: true,
+      }).catch(() => {})
+    }
     if (reduceMotion) {
       setStep('letter')
       return
@@ -378,6 +401,9 @@ export default function ChristmasCard({ name, gender, film = null }: ChristmasCa
               animated={!reduceMotion}
               leaving={closing}
               onClose={closeAgain}
+              guestId={guestId}
+              initialReply={initialReply}
+              replyMode={replyMode}
             />
           )}
         </AnimatePresence>
