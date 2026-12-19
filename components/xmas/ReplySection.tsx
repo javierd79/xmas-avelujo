@@ -102,12 +102,12 @@ export default function ReplySection({ guestId, initialMessage, mode, animated, 
                     onFocus={() => onTypingChange(true)}
                     onBlur={() => onTypingChange(false)}
                     className="mt-1 w-full border-b border-[var(--xmas-red)]/30 bg-transparent pb-1 font-[family-name:var(--font-cormorant)] text-[1.3rem] text-[var(--xmas-world-ink)] placeholder:text-[var(--xmas-world-soft)]/50 focus:border-[var(--xmas-red)] focus:outline-none"
-                    placeholder="Como te conoce Luis José"
+                    placeholder="Como te conoce Luis"
                   />
                 </label>
               )}
               <label htmlFor={ids.message} className="sr-only">
-                Tu mensaje para Luis José
+                Tu mensaje para Luis
               </label>
               <textarea
                 id={ids.message}
@@ -118,7 +118,7 @@ export default function ReplySection({ guestId, initialMessage, mode, animated, 
                 rows={5}
                 maxLength={REPLY_MAX_LENGTH}
                 aria-describedby={ids.status}
-                placeholder="Querido Luis José…"
+                placeholder="Querido Luis…"
                 disabled={phase === 'sending'}
                 className="xmas-note-lines block w-full resize-none bg-transparent font-[family-name:var(--font-cormorant)] text-[clamp(1.2rem,3.4vw,1.4rem)] italic text-[var(--xmas-world-ink)] placeholder:text-[var(--xmas-world-soft)]/55 focus:outline-none disabled:opacity-60"
               />
