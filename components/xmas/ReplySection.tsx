@@ -125,7 +125,7 @@ export default function ReplySection({ guestId, initialMessage, mode, animated, 
               <p className="mt-2 text-right text-[0.72rem] tabular-nums text-[var(--xmas-world-soft)]/80" aria-hidden>
                 {message.length} / {REPLY_MAX_LENGTH}
               </p>
-              {/* Campo trampa para bots: fuera de la vista y del teclado */}
+              {/* Campo trampa para bots:fuera de la vista y del teclado */}
               <input
                 type="text"
                 name="website"
