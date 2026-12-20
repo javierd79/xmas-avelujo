@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion, MotionConfig } from 'motion/react'
 import { Check, ChevronDown, Copy, LogOut, MessageCircle, Plus, RefreshCw, Search, Trash2, X } from 'lucide-react'
 import { logout } from '@/app/admin/login/actions'
-import { formatPhone } from '@/lib/format'
+import { DEFAULT_PHONE_COUNTRY, PHONE_COUNTRIES, countryByIso, formatPhone, parsePhone, splitPhone } from '@/lib/phone'
 import { Dialog, DialogTitle, SheetContent } from '@/components/ui/dialog'
 import { Collapse, SPRING_SOFT, Tappable } from '@/components/motion'
 import type { AdminGuestPatch, Gender, Guest, LetterReply, SessionUser } from '@/lib/data/types'
@@ -12,27 +12,12 @@ import type { AdminGuestPatch, Gender, Guest, LetterReply, SessionUser } from '@
 /** Cada cuánto el panel vuelve a leer la lista (aperturas y respuestas nuevas). */
 const POLL_INTERVAL_MS = 15000
 
-const PHONE_COUNTRY_CODES = [
-  { value: '58', label: '+58' },
-  { value: '1', label: '+1' },
-  { value: '57', label: '+57' },
-]
-
-const PHONE_PREFIXES = [
-  { value: '412', label: '0412' },
-  { value: '422', label: '0422' },
-  { value: '416', label: '0416' },
-  { value: '414', label: '0414' },
-  { value: '424', label: '0424' },
-]
-
 interface PhoneDraft {
   country: string
-  prefix: string
-  digits: string
+  number: string
 }
 
-const EMPTY_PHONE_DRAFT: PhoneDraft = { country: '58', prefix: '412', digits: '' }
+const EMPTY_PHONE_DRAFT: PhoneDraft = { country: DEFAULT_PHONE_COUNTRY, number: '' }
 
 type SyncState = 'loading' | 'live' | 'error'
 type Filter = 'todos' | 'sin_abrir' | 'leidas' | 'respondieron'
@@ -251,11 +236,9 @@ export default function AdminDashboard() {
   }
 
   const phoneDraftFor = (guest: Guest): PhoneDraft => {
-    const match = /^\+(\d{1,3})(\d+)$/.exec(guest.phone ?? '')
-    if (!match) return EMPTY_PHONE_DRAFT
-    const [, country, rest] = match
-    if (country === '58') return { country, prefix: rest.slice(0, 3), digits: rest.slice(3) }
-    return { country, prefix: '412', digits: rest }
+    if (!guest.phone) return EMPTY_PHONE_DRAFT
+    const { iso, local } = splitPhone(guest.phone)
+    return { country: iso, number: local }
   }
 
   const openPhoneEditor = (guest: Guest) => {
@@ -269,11 +252,10 @@ export default function AdminDashboard() {
   }
 
   const savePhone = async (guest: Guest) => {
-    if (phoneDraft.digits.length !== (phoneDraft.country === '58' ? 7 : 10)) return
-    const prefix = phoneDraft.country === '58' ? phoneDraft.prefix : ''
-    const phone = `+${phoneDraft.country}${prefix}${phoneDraft.digits}`
+    const parsed = parsePhone(phoneDraft.number, phoneDraft.country)
+    if (!parsed.ok) return
     closePhoneEditor()
-    await patchGuest(guest, { phone })
+    await patchGuest(guest, { phone: parsed.e164 })
   }
 
   const removePhone = async (guest: Guest) => {
@@ -586,65 +568,80 @@ export default function AdminDashboard() {
                                     transition={SPRING_SOFT}
                                     className="overflow-hidden"
                                   >
-                                    <div className="mt-2 space-y-3">
-                                      <div className="flex items-end gap-2">
+                                    <form
+                                      className="mt-2 space-y-3"
+                                      onSubmit={(e) => {
+                                        e.preventDefault()
+                                        savePhone(guest)
+                                      }}
+                                    >
+                                      <label className="block">
+                                        <span className="sr-only">País</span>
                                         <select
                                           value={phoneDraft.country}
                                           onChange={(e) =>
-                                            setPhoneDraft((prev) => ({
-                                              ...prev,
-                                              country: e.target.value,
-                                              digits: prev.digits.slice(0, e.target.value === '58' ? 7 : 10),
-                                            }))
+                                            setPhoneDraft((prev) => ({ ...prev, country: e.target.value }))
                                           }
-                                          aria-label="Código de país"
-                                          className={`${phoneSelectClasses} w-20 shrink-0`}
+                                          className={`${phoneSelectClasses} w-full`}
                                         >
-                                          {PHONE_COUNTRY_CODES.map((code) => (
-                                            <option key={code.value} value={code.value}>
-                                              {code.label}
+                                          {PHONE_COUNTRIES.map((c) => (
+                                            <option key={c.iso} value={c.iso}>
+                                              {c.flag} {c.name}
+                                              {c.dial ? ` (+${c.dial})` : ''}
                                             </option>
                                           ))}
                                         </select>
-                                        {phoneDraft.country === '58' && (
-                                          <select
-                                            value={phoneDraft.prefix}
-                                            onChange={(e) =>
-                                              setPhoneDraft((prev) => ({ ...prev, prefix: e.target.value }))
-                                            }
-                                            aria-label="Prefijo"
-                                            className={`${phoneSelectClasses} w-[4.5rem] shrink-0`}
-                                          >
-                                            {PHONE_PREFIXES.map((prefix) => (
-                                              <option key={prefix.value} value={prefix.value}>
-                                                {prefix.label}
-                                              </option>
-                                            ))}
-                                          </select>
+                                      </label>
+                                      <label className="flex items-end gap-2">
+                                        <span className="sr-only">Número de teléfono</span>
+                                        {countryByIso(phoneDraft.country).dial && !phoneDraft.number.trim().startsWith('+') && (
+                                          <span className="shrink-0 pb-2 font-serif text-base font-light text-ink-faint">
+                                            +{countryByIso(phoneDraft.country).dial}
+                                          </span>
                                         )}
                                         <input
-                                          type="text"
-                                          inputMode="numeric"
+                                          type="tel"
+                                          inputMode="tel"
                                           autoComplete="off"
-                                          value={phoneDraft.digits}
+                                          autoFocus
+                                          value={phoneDraft.number}
                                           onChange={(e) =>
                                             setPhoneDraft((prev) => ({
                                               ...prev,
-                                              digits: e.target.value.replace(/\D/g, '').slice(0, phoneDraft.country === '58' ? 7 : 10),
+                                              number: e.target.value.replace(/[^\d+\s()-]/g, '').slice(0, 24),
                                             }))
                                           }
-                                          placeholder={phoneDraft.country === '58' ? '0000000' : '0000000000'}
+                                          placeholder={countryByIso(phoneDraft.country).example}
                                           className={phoneFieldClasses}
                                         />
-                                      </div>
+                                      </label>
+                                      {(() => {
+                                        const parsed = parsePhone(phoneDraft.number, phoneDraft.country)
+                                        if (parsed.ok) {
+                                          return (
+                                            <p className="flex items-center gap-1.5 font-serif text-xs text-brass">
+                                              <Check className="h-3.5 w-3.5" />
+                                              Se guardará como {formatPhone(parsed.e164)}
+                                            </p>
+                                          )
+                                        }
+                                        return (
+                                          <p
+                                            className={`font-serif text-xs ${
+                                              parsed.error ? 'text-red-700/80' : 'italic text-ink-faint'
+                                            }`}
+                                          >
+                                            {parsed.error ??
+                                              `Escríbelo como lo marcarías en el teléfono, p. ej. ${
+                                                countryByIso(phoneDraft.country).example
+                                              }. También puedes pegarlo con + y código de país.`}
+                                          </p>
+                                        )
+                                      })()}
                                       <div className="flex gap-2">
                                         <button
-                                          type="button"
-                                          onClick={() => savePhone(guest)}
-                                          disabled={
-                                            phoneDraft.digits.length !==
-                                            (phoneDraft.country === '58' ? 7 : 10)
-                                          }
+                                          type="submit"
+                                          disabled={!parsePhone(phoneDraft.number, phoneDraft.country).ok}
                                           className="flex-1 rounded-full border border-ink bg-ink py-2 font-serif text-[0.65rem] uppercase tracking-[0.25em] text-ivory transition-colors hover:bg-ink/90 disabled:pointer-events-none disabled:opacity-40"
                                         >
                                           Guardar
@@ -657,7 +654,7 @@ export default function AdminDashboard() {
                                           Cancelar
                                         </button>
                                       </div>
-                                    </div>
+                                    </form>
                                   </motion.div>
                                 ) : guest.phone ? (
                                   <p className="mt-1 flex items-center justify-between gap-2 font-serif text-sm tabular-nums text-ink">
