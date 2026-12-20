@@ -40,8 +40,58 @@ export const PHONE_COUNTRIES: PhoneCountry[] = [
 
 export const DEFAULT_PHONE_COUNTRY = 'VE'
 
-/** Prefijos móviles venezolanos válidos (sin el 0 inicial). */
-export const VE_MOBILE_PREFIXES = ['412', '414', '416', '422', '424', '426']
+/** Prefijos móviles venezolanos (sin el 0 inicial), en el orden del selector. */
+export const VE_MOBILE_PREFIXES = ['412', '422', '414', '424', '416', '426']
+
+/** Lo que se está escribiendo en el editor. En Venezuela el prefijo va aparte. */
+export interface PhoneDraft {
+  country: string
+  /** Solo Venezuela: prefijo sin el 0 (`426`). */
+  prefix: string
+  /** Venezuela: los 7 dígitos tras el prefijo. Otros países: el número libre. */
+  number: string
+}
+
+export const EMPTY_PHONE_DRAFT: PhoneDraft = { country: DEFAULT_PHONE_COUNTRY, prefix: '412', number: '' }
+
+export const VE_LOCAL_DIGITS = 7
+
+/** Valida el borrador del editor y devuelve el número E.164 a guardar. */
+export function parsePhoneDraft(draft: PhoneDraft): PhoneParseResult {
+  if (draft.country !== 'VE') return parsePhone(draft.number, draft.country)
+  const digits = draft.number.replace(/\D/g, '')
+  if (!digits) return { ok: false, error: null }
+  if (digits.length !== VE_LOCAL_DIGITS) {
+    return { ok: false, error: `Faltan dígitos: son 7 después del 0${draft.prefix}. Llevas ${digits.length}.` }
+  }
+  return { ok: true, e164: `+58${draft.prefix}${digits}` }
+}
+
+/** Reabre el editor con un número ya guardado. */
+export function draftFromPhone(e164: string | null): PhoneDraft {
+  if (!e164) return EMPTY_PHONE_DRAFT
+  const { iso, local } = splitPhone(e164)
+  if (iso !== 'VE') return { ...EMPTY_PHONE_DRAFT, country: iso, number: local }
+  const national = local.replace(/^0/, '')
+  const prefix = national.slice(0, 3)
+  return VE_MOBILE_PREFIXES.includes(prefix)
+    ? { country: 'VE', prefix, number: national.slice(3) }
+    : { ...EMPTY_PHONE_DRAFT, number: national.slice(-VE_LOCAL_DIGITS) }
+}
+
+/**
+ * Si en el campo de Venezuela se pega el número completo (`0426 123 4567`, `+58 426…`),
+ * lo separa en prefijo + 7 dígitos. Si no, devuelve null.
+ */
+export function splitPastedVenezuelan(raw: string): { prefix: string; number: string } | null {
+  let digits = raw.replace(/\D/g, '')
+  if (digits.length <= VE_LOCAL_DIGITS) return null
+  if (digits.startsWith('58') && digits.length === 12) digits = digits.slice(2)
+  digits = digits.replace(/^0/, '')
+  const prefix = digits.slice(0, 3)
+  if (digits.length !== 10 || !VE_MOBILE_PREFIXES.includes(prefix)) return null
+  return { prefix, number: digits.slice(3) }
+}
 
 export const countryByIso = (iso: string): PhoneCountry =>
   PHONE_COUNTRIES.find((c) => c.iso === iso) ?? PHONE_COUNTRIES[0]
@@ -104,7 +154,7 @@ function parseVenezuelan(digits: string): PhoneParseResult {
   if (!VE_MOBILE_PREFIXES.includes(prefix) && !prefix.startsWith('2')) {
     return {
       ok: false,
-      error: `El prefijo 0${prefix} no existe. Usa 0412, 0414, 0416, 0422, 0424 o 0426.`,
+      error: `El prefijo 0${prefix} no existe. Usa 0412, 0422, 0414, 0424, 0416 o 0426.`,
     }
   }
   return { ok: true, e164: `+58${national}` }
